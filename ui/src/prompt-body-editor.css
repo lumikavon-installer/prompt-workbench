@@ -1,0 +1,50 @@
+.prompt-body-editor {
+  position: relative;
+  width: 100%;
+  height: max(300px, calc(100vh - 495px));
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #e3e8e0;
+  border-radius: 6px;
+  background: #fafbf9;
+}
+.prompt-body-editor:focus-within {
+  outline: 3px solid #8ecac2;
+  outline-offset: 2px;
+}
+.monaco-host {
+  width: 100%;
+  height: 100%;
+}
+.monaco-status {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 20px;
+  background: #fafbf9;
+  color: #5e7164;
+}
+.prompt-body-editor.readonly {
+  height: 280px;
+}
+/* Keep application-wide form styles away from Monaco's textarea and find widget. */
+.prompt-body-editor .monaco-editor textarea {
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  resize: none;
+  outline: none;
+}
+.prompt-body-editor .monaco-editor button {
+  transition: none;
+}
+@media (min-width: 1600px) {
+  .prompt-body-editor:not(.readonly) { min-height: 400px; }
+}
+@media (max-width: 760px) {
+  .prompt-body-editor:not(.readonly) { height: 320px; }
+}

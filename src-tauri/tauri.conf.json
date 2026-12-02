@@ -1,0 +1,52 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "prompt",
+  "version": "0.1.0",
+  "identifier": "local.promptworkbench.desktop",
+  "build": {
+    "beforeDevCommand": "npm --prefix ui run dev",
+    "devUrl": "http://127.0.0.1:1420",
+    "beforeBuildCommand": "node scripts/prepare-build.cjs",
+    "frontendDist": "../ui/dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "decorations": false,
+        "visible": false,
+        "title": "提示词",
+        "width": 1200,
+        "height": 700,
+        "minWidth": 760,
+        "minHeight": 540
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src ipc: http://ipc.localhost; worker-src 'self' blob:; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'none'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "category": "Productivity",
+    "shortDescription": "Local-first prompt management, debugging and Skill integration",
+    "icon": [
+      "icons/icon.png",
+      "icons/icon.ico",
+      "icons/icon.icns"
+    ],
+    "linux": {
+      "deb": { "files": { "/usr/local/bin/prompt-cli": "target/release/prompt-cli" } },
+      "rpm": { "files": { "/usr/local/bin/prompt-cli": "target/release/prompt-cli" } }
+    },
+    "windows": { "nsis": {
+      "installMode": "perMachine",
+      "installerHooks": "installer-hooks.nsh",
+      "languages": ["SimpChinese", "English"],
+      "displayLanguageSelector": true,
+      "installerIcon": "icons/icon.ico",
+      "uninstallerIcon": "icons/icon.ico"
+    } }
+  }
+}

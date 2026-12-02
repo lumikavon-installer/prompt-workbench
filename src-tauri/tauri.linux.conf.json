@@ -1,0 +1,8 @@
+{
+  "bundle": {
+    "targets": ["deb"],
+    "linux": {
+      "deb": { "files": { "/usr/local/bin/prompt-cli": "../target/release/prompt-cli" } }
+    }
+  }
+}

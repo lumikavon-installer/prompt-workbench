@@ -1,0 +1,7 @@
+target/
+node_modules/
+ui/dist/
+artifacts/
+*.sqlite3*
+*.sock
+.env

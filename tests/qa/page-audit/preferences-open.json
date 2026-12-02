@@ -1,0 +1,18 @@
+{
+  "lifecycle": {
+    "effectiveLaunch": {
+      "browserLaunched": true,
+      "engine": "chrome",
+      "launchHash": 142708887686940450
+    },
+    "launched": false,
+    "relaunchedBrowser": false,
+    "restartedBackground": false,
+    "restoreStatus": "not_configured",
+    "reused": true,
+    "saveStatus": "not_attempted"
+  },
+  "targetId": "14C4FAD5B2EF8C72B3E242D99CDC4014",
+  "title": "AI Quick Launcher",
+  "url": "http://127.0.0.1:1420/"
+}

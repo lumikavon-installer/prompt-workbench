@@ -1,0 +1,20 @@
+{
+  "identifier": "main",
+  "description": "Main window custom title bar and user-selected backup dialogs",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "allow-rpc",
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-close",
+    "core:window:allow-start-dragging",
+    "core:window:allow-start-resize-dragging",
+    "core:window:allow-is-maximized",
+    "dialog:allow-open",
+    "dialog:allow-save"
+  ]
+}

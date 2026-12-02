@@ -1,0 +1,46 @@
+.settings-content .settings-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 18px;
+  min-width: 0;
+}
+.settings-tabs [role="tab"] {
+  min-width: 0;
+  padding: 8px 4px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.settings-tabs [role="tab"][aria-selected="true"] {
+  border-color: #2a7359;
+  color: #2a7359;
+  font-weight: 650;
+}
+.settings-tab-panel {
+  min-width: 0;
+}
+.settings-tab-panel[hidden] {
+  display: none;
+}
+.settings-tab-panel .metadata-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+}
+.settings-tab-panel .system-info dd,
+.settings-tab-panel code {
+  overflow-wrap: anywhere;
+}
+.settings-tab-panel > .settings-divider:first-child {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .settings-content .settings-tabs {
+    display: flex;
+    overflow-x: auto;
+  }
+  .settings-tabs [role="tab"] {
+    flex: none;
+    white-space: nowrap;
+    padding-inline: 12px;
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "lifecycle": {
+    "effectiveLaunch": {
+      "browserLaunched": true,
+      "engine": "chrome",
+      "launchHash": 142708887686940450
+    },
+    "launched": false,
+    "relaunchedBrowser": false,
+    "restartedBackground": false,
+    "restoreStatus": "not_configured",
+    "reused": true,
+    "saveStatus": "not_attempted"
+  },
+  "origin": "http://127.0.0.1:1420/",
+  "refs": {
+    "e1": {
+      "name": "",
+      "role": "generic"
+    },
+    "e2": {
+      "name": "重试",
+      "role": "button"
+    },
+    "e3": {
+      "name": "隐藏窗口",
+      "role": "button"
+    }
+  },
+  "removedRefs": [],
+  "snapshot": "- generic \"操作未完成，请查看错误详情。技术详情Cannot read properties of undefined (reading 'settings')重试×无法连接桌面服务\" [ref=e1] clickable [onclick]\n  - button \"重试\" [ref=e2]\n  - button \"隐藏窗口\" [ref=e3]"
+}

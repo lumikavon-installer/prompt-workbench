@@ -1,0 +1,237 @@
+{
+  "calls": [
+    {
+      "args": {
+        "options": {
+          "defaultPath": "prompt-workbench-2026-10-22.json",
+          "filters": [
+            {
+              "extensions": [
+                "json"
+              ],
+              "name": "JSON 备份"
+            }
+          ],
+          "title": "导出提示词备份"
+        }
+      },
+      "command": "plugin:dialog|save"
+    },
+    {
+      "args": {
+        "options": {
+          "defaultPath": "prompt-workbench-2026-10-22.json",
+          "filters": [
+            {
+              "extensions": [
+                "json"
+              ],
+              "name": "JSON 备份"
+            }
+          ],
+          "title": "导出提示词备份"
+        }
+      },
+      "command": "plugin:dialog|save"
+    },
+    {
+      "args": {
+        "method": "backup.export_file",
+        "params": {
+          "path": "C:/ui-only/export.json"
+        }
+      },
+      "command": "rpc"
+    },
+    {
+      "args": {
+        "options": {
+          "defaultPath": "prompt-workbench-2026-10-22.json",
+          "filters": [
+            {
+              "extensions": [
+                "json"
+              ],
+              "name": "JSON 备份"
+            }
+          ],
+          "title": "导出提示词备份"
+        }
+      },
+      "command": "plugin:dialog|save"
+    },
+    {
+      "args": {
+        "method": "backup.export_file",
+        "params": {
+          "path": "C:/ui-only/export-denied.json"
+        }
+      },
+      "command": "rpc"
+    },
+    {
+      "args": {
+        "options": {
+          "directory": false,
+          "filters": [
+            {
+              "extensions": [
+                "json"
+              ],
+              "name": "JSON 备份"
+            }
+          ],
+          "multiple": false,
+          "title": "选择提示词备份"
+        }
+      },
+      "command": "plugin:dialog|open"
+    },
+    {
+      "args": {
+        "options": {
+          "directory": false,
+          "filters": [
+            {
+              "extensions": [
+                "json"
+              ],
+              "name": "JSON 备份"
+            }
+          ],
+          "multiple": false,
+          "title": "选择提示词备份"
+        }
+      },
+      "command": "plugin:dialog|open"
+    },
+    {
+      "args": {
+        "options": {
+          "directory": false,
+          "filters": [
+            {
+              "extensions": [
+                "json"
+              ],
+              "name": "JSON 备份"
+            }
+          ],
+          "multiple": false,
+          "title": "选择提示词备份"
+        }
+      },
+      "command": "plugin:dialog|open"
+    },
+    {
+      "args": {
+        "options": {
+          "directory": false,
+          "filters": [
+            {
+              "extensions": [
+                "json"
+              ],
+              "name": "JSON 备份"
+            }
+          ],
+          "multiple": false,
+          "title": "选择提示词备份"
+        }
+      },
+      "command": "plugin:dialog|open"
+    },
+    {
+      "args": {
+        "options": {
+          "directory": false,
+          "filters": [
+            {
+              "extensions": [
+                "json"
+              ],
+              "name": "JSON 备份"
+            }
+          ],
+          "multiple": false,
+          "title": "选择提示词备份"
+        }
+      },
+      "command": "plugin:dialog|open"
+    },
+    {
+      "args": {
+        "method": "backup.import_file",
+        "params": {
+          "path": "/ui-only/success.json"
+        }
+      },
+      "command": "rpc"
+    },
+    {
+      "args": {
+        "options": {
+          "directory": false,
+          "filters": [
+            {
+              "extensions": [
+                "json"
+              ],
+              "name": "JSON 备份"
+            }
+          ],
+          "multiple": false,
+          "title": "选择提示词备份"
+        }
+      },
+      "command": "plugin:dialog|open"
+    },
+    {
+      "args": {
+        "method": "backup.import_file",
+        "params": {
+          "path": "/ui-only/invalid.json"
+        }
+      },
+      "command": "rpc"
+    },
+    {
+      "args": {
+        "options": {
+          "directory": false,
+          "filters": [
+            {
+              "extensions": [
+                "json"
+              ],
+              "name": "JSON 备份"
+            }
+          ],
+          "multiple": false,
+          "title": "选择提示词备份"
+        }
+      },
+      "command": "plugin:dialog|open"
+    },
+    {
+      "args": {
+        "method": "backup.import_file",
+        "params": {
+          "path": "/ui-only/retry-zero.json"
+        }
+      },
+      "command": "rpc"
+    }
+  ],
+  "finalFocus": {
+    "tag": "BUTTON",
+    "text": "设置与数据"
+  },
+  "pending": false,
+  "queued": 0,
+  "url": "http://127.0.0.1:1435/",
+  "viewport": {
+    "height": 566,
+    "width": 1258
+  }
+}

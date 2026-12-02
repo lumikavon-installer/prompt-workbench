@@ -1,0 +1,6 @@
+Final cross-build 2026-10-17 02:26 UTC; not executed on Windows.
+Target x86_64-pc-windows-gnu; release; prompt-workbench/custom-protocol.
+prompt-workbench.exe: 15624192 bytes; SHA256 3e676f9ce71c4dbd8b83aa0cb4bea7c1ba79039f4c898e481cd74e455af266c8
+promptctl.exe: 9444864 bytes; SHA256 5652a93a60c897b159aca9add721166d8f1d7b9a221e1f610f8064e885b6b62c
+Cargo output: windows-release-final.log
+Native install/runtime, AF_UNIX, dialogs, ACLs and keyring remain unverified.

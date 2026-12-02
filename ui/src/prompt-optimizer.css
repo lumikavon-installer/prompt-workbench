@@ -1,0 +1,49 @@
+.body-label {
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+.body-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-left: auto;
+}
+.character-count {
+  font-size: 11px;
+  font-weight: 400;
+  color: #697d70;
+}
+.optimize-prompt-button {
+  min-height: 30px;
+  padding: 5px 9px;
+  font-size: 11px;
+  font-weight: 500;
+  color: #177467;
+  border-color: #c6dcd4;
+  background: #f4faf7;
+  white-space: nowrap;
+}
+.prompt-optimization-preview {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.prompt-optimization-preview section { min-width: 0; }
+.prompt-optimization-preview h3 {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #34464c;
+}
+.modal.wide:has(.prompt-optimization-preview) {
+  width: min(100%, 1000px);
+}
+.prompt-optimization-preview .prompt-body-editor.readonly {
+  height: min(48vh, 420px);
+  min-height: 240px;
+}
+@media (max-width: 800px) {
+  .prompt-optimization-preview { grid-template-columns: minmax(0, 1fr); }
+}

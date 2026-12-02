@@ -1,0 +1,20 @@
+[package]
+name = "prompt-workbench"
+version.workspace = true
+edition.workspace = true
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+[dependencies]
+ai-config-sync = { path = "../../2-ai-config-manager/integrations/rust" }
+prompt-transport = { path = "../crates/transport" }
+serde_json = "1"
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-dialog = "2"
+tauri-plugin-autostart = "2"
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-single-instance = "=2.5.4"
+tauri-plugin-window-state = "2"
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_Threading", "Win32_System_DataExchange", "Win32_UI_WindowsAndMessaging"] }
+[features]
+custom-protocol = ["tauri/custom-protocol"]

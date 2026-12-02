@@ -1,0 +1,20 @@
+[package]
+name = "prompt-independent-qa"
+version = "0.1.0"
+edition = "2021"
+publish = false
+[workspace]
+[dependencies]
+prompt-core = {path = "../../crates/core"}
+prompt-transport = {path = "../../crates/transport"}
+prompt-provider = {path = "../../crates/provider"}
+serde_json = "1"
+tempfile = "3"
+rusqlite = {version = "0.37", features = ["bundled"]}
+
+[profile.dev]
+debug = 0
+incremental = false
+[profile.test]
+debug = 0
+incremental = false

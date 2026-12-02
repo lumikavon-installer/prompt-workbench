@@ -1,0 +1,293 @@
+[
+  {
+    "command": [
+      "fill",
+      "@e48",
+      "Ctrl+Shift+K"
+    ],
+    "result": {
+      "filled": "@e48",
+      "lifecycle": {
+        "effectiveLaunch": {
+          "browserLaunched": true,
+          "engine": "chrome",
+          "launchHash": 142708887686940450
+        },
+        "launched": false,
+        "relaunchedBrowser": false,
+        "restartedBackground": false,
+        "restoreStatus": "not_configured",
+        "reused": true,
+        "saveStatus": "not_attempted"
+      }
+    },
+    "success": true
+  },
+  {
+    "command": [
+      "check",
+      "@e43"
+    ],
+    "result": {
+      "checked": "@e43",
+      "lifecycle": {
+        "effectiveLaunch": {
+          "browserLaunched": true,
+          "engine": "chrome",
+          "launchHash": 142708887686940450
+        },
+        "launched": false,
+        "relaunchedBrowser": false,
+        "restartedBackground": false,
+        "restoreStatus": "not_configured",
+        "reused": true,
+        "saveStatus": "not_attempted"
+      }
+    },
+    "success": true
+  },
+  {
+    "command": [
+      "check",
+      "@e44"
+    ],
+    "result": {
+      "checked": "@e44",
+      "lifecycle": {
+        "effectiveLaunch": {
+          "browserLaunched": true,
+          "engine": "chrome",
+          "launchHash": 142708887686940450
+        },
+        "launched": false,
+        "relaunchedBrowser": false,
+        "restartedBackground": false,
+        "restoreStatus": "not_configured",
+        "reused": true,
+        "saveStatus": "not_attempted"
+      }
+    },
+    "success": true
+  },
+  {
+    "command": [
+      "select",
+      "@e41",
+      "en"
+    ],
+    "result": {
+      "lifecycle": {
+        "effectiveLaunch": {
+          "browserLaunched": true,
+          "engine": "chrome",
+          "launchHash": 142708887686940450
+        },
+        "launched": false,
+        "relaunchedBrowser": false,
+        "restartedBackground": false,
+        "restoreStatus": "not_configured",
+        "reused": true,
+        "saveStatus": "not_attempted"
+      },
+      "selected": [
+        "en"
+      ]
+    },
+    "success": true
+  },
+  {
+    "command": [
+      "snapshot",
+      "-i"
+    ],
+    "result": {
+      "lifecycle": {
+        "effectiveLaunch": {
+          "browserLaunched": true,
+          "engine": "chrome",
+          "launchHash": 142708887686940450
+        },
+        "launched": false,
+        "relaunchedBrowser": false,
+        "restartedBackground": false,
+        "restoreStatus": "not_configured",
+        "reused": true,
+        "saveStatus": "not_attempted"
+      },
+      "origin": "http://127.0.0.1:1435/",
+      "refs": {
+        "e10": {
+          "name": "Settings & data",
+          "role": "button"
+        },
+        "e11": {
+          "name": "Toggle developer tools",
+          "role": "button"
+        },
+        "e12": {
+          "name": "Minimize",
+          "role": "button"
+        },
+        "e13": {
+          "name": "Maximize",
+          "role": "button"
+        },
+        "e14": {
+          "name": "Close to tray",
+          "role": "button"
+        },
+        "e15": {
+          "name": "All prompts 2",
+          "role": "button"
+        },
+        "e16": {
+          "name": "Favorites",
+          "role": "button"
+        },
+        "e17": {
+          "name": "Recently used",
+          "role": "button"
+        },
+        "e18": {
+          "name": "Archive",
+          "role": "button"
+        },
+        "e19": {
+          "name": "写作",
+          "role": "button"
+        },
+        "e20": {
+          "name": "产品",
+          "role": "button"
+        },
+        "e21": {
+          "name": "Filter by use case",
+          "role": "combobox"
+        },
+        "e22": {
+          "name": "Filter by tag",
+          "role": "combobox"
+        },
+        "e23": {
+          "name": "Great prompts deserve care",
+          "role": "heading"
+        },
+        "e24": {
+          "name": "All prompts",
+          "role": "heading"
+        },
+        "e25": {
+          "name": "Search prompts",
+          "role": "textbox"
+        },
+        "e26": {
+          "name": "产品 产品评审提示词 仅供界面自动化验证的样例 评审 v1",
+          "role": "button"
+        },
+        "e27": {
+          "name": "写作 写作提纲 右键操作应作用于这一项 写作 v1",
+          "role": "button"
+        },
+        "e28": {
+          "name": "All use cases",
+          "role": "option"
+        },
+        "e29": {
+          "name": "Text creation",
+          "role": "option"
+        },
+        "e30": {
+          "name": "Image generation",
+          "role": "option"
+        },
+        "e31": {
+          "name": "产品评审提示词",
+          "role": "heading"
+        },
+        "e32": {
+          "name": "写作提纲",
+          "role": "heading"
+        },
+        "e33": {
+          "name": "Desktop preferences",
+          "role": "tabpanel"
+        },
+        "e34": {
+          "name": "Settings & data",
+          "role": "heading"
+        },
+        "e35": {
+          "name": "Close",
+          "role": "button"
+        },
+        "e36": {
+          "name": "Desktop preferences",
+          "role": "tab"
+        },
+        "e37": {
+          "name": "Model service",
+          "role": "tab"
+        },
+        "e38": {
+          "name": "Backup & migration",
+          "role": "tab"
+        },
+        "e39": {
+          "name": "Local service",
+          "role": "tab"
+        },
+        "e40": {
+          "name": "Desktop preferences",
+          "role": "heading"
+        },
+        "e41": {
+          "name": "Interface language",
+          "role": "combobox"
+        },
+        "e42": {
+          "name": "Restore default shortcut",
+          "role": "button"
+        },
+        "e43": {
+          "name": "Launch at login",
+          "role": "checkbox"
+        },
+        "e44": {
+          "name": "Start silently",
+          "role": "checkbox"
+        },
+        "e45": {
+          "name": "Save desktop preferences",
+          "role": "button"
+        },
+        "e46": {
+          "name": "简体中文",
+          "role": "option"
+        },
+        "e47": {
+          "name": "English",
+          "role": "option"
+        },
+        "e48": {
+          "name": "Global shortcut",
+          "role": "textbox"
+        },
+        "e7": {
+          "name": "",
+          "role": "generic"
+        },
+        "e8": {
+          "name": "New prompt ＋",
+          "role": "button"
+        },
+        "e9": {
+          "name": "Manage categories",
+          "role": "button"
+        }
+      },
+      "removedRefs": [],
+      "snapshot": "- generic \"P·Prompt WorkbenchYour prompts, beautifully organizedNew prompt ＋WorkspaceAll prompts2FavoritesRecen\" [ref=e7] clickable [onclick]\n  - button \"New prompt ＋\" [ref=e8]\n  - button \"All prompts 2\" [ref=e15]\n  - button \"Favorites\" [ref=e16]\n  - button \"Recently used\" [ref=e17]\n  - button \"Archive\" [ref=e18]\n  - button \"Manage categories\" [ref=e9]\n  - button \"写作\" [ref=e19]\n  - button \"产品\" [ref=e20]\n  - button \"Settings & data\" [ref=e10]\n  - button \"Toggle developer tools\" [ref=e11]\n  - button \"Minimize\" [ref=e12]\n  - button \"Maximize\" [ref=e13]\n  - button \"Close to tray\" [ref=e14]\n  - heading \"All prompts\" [level=1, ref=e24]\n  - textbox \"Search prompts\" [ref=e25]\n  - combobox \"Filter by use case\" [expanded=false, ref=e21]: All use cases\n    - option \"All use cases\" [selected, ref=e28]\n    - option \"Text creation\" [ref=e29]\n    - option \"Image generation\" [ref=e30]\n  - combobox \"Filter by tag\" [ref=e22]\n  - button \"产品 产品评审提示词 仅供界面自动化验证的样例 评审 v1\" [ref=e26]\n    - heading \"产品评审提示词\" [level=3, ref=e31]\n  - button \"写作 写作提纲 右键操作应作用于这一项 写作 v1\" [ref=e27]\n    - heading \"写作提纲\" [level=3, ref=e32]\n  - heading \"Great prompts deserve care\" [level=2, ref=e23]\n  - heading \"Settings & data\" [level=2, ref=e34]\n  - button \"Close\" [ref=e35]\n  - tab \"Desktop preferences\" [selected, ref=e36]\n  - tab \"Model service\" [ref=e37]\n  - tab \"Backup & migration\" [ref=e38]\n  - tab \"Local service\" [ref=e39]\n  - tabpanel \"Desktop preferences\" [ref=e33] focusable [tabindex]\n    - heading \"Desktop preferences\" [level=3, ref=e40]\n    - combobox \"Interface language\" [expanded=false, ref=e41]: English\n      - option \"简体中文\" [ref=e46]\n      - option \"English\" [selected, ref=e47]\n    - textbox \"Global shortcut\" [ref=e48]: Ctrl+Shift+K\n    - button \"Restore default shortcut\" [ref=e42]\n    - checkbox \"Launch at login\" [checked=true, ref=e43]\n    - checkbox \"Start silently\" [checked=true, ref=e44]\n    - button \"Save desktop preferences\" [ref=e45]"
+    },
+    "success": true
+  }
+]
