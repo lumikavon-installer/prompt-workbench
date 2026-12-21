@@ -91,16 +91,248 @@ fn filters_archive_search_and_delete() {
         .unwrap();
     assert!(e.dispatch("prompts.get", json!({"id":p["id"]})).is_err());
 }
+
+#[test]
+fn bulk_delete_validates_the_entire_batch_and_cleans_related_rows() {
+    let e = engine();
+    let first = create(&e);
+    let mut second = first.clone();
+    second["id"] = json!(format!("{}\0suffix", first["id"].as_str().unwrap()));
+    e.dispatch(
+        "backup.import",
+        json!({"data":{"format":"prompt-workbench","version":1,"prompts":[second]}}),
+    )
+    .unwrap();
+    let optimization = e.dispatch("optimize", json!({"id":first["id"]})).unwrap();
+    e.dispatch(
+        "optimization.apply",
+        json!({"id":first["id"],"revision":1,"optimization_id":optimization["id"]}),
+    )
+    .unwrap();
+    e.dispatch(
+        "debug.run",
+        json!({"id":first["id"],"variables":{"name":"Ada"}}),
+    )
+    .unwrap();
+    let valid = json!({"id":first["id"],"revision":2});
+    for (items, code) in [
+        (json!([valid, {"id":second["id"],"revision":2}]), "conflict"),
+        (json!([valid, {"id":"missing","revision":1}]), "not_found"),
+        (
+            json!([valid, {"id":second["id"],"revision":"1"}]),
+            "validation",
+        ),
+        (json!([valid, valid]), "validation"),
+        (json!([]), "validation"),
+        (json!(vec![&valid; 4_001]), "validation"),
+    ] {
+        assert_eq!(
+            e.dispatch("prompts.delete_many", json!({"items":items}))
+                .unwrap_err()
+                .code,
+            code
+        );
+    }
+    assert_eq!(
+        e.dispatch("prompts.list", json!({"query":"Greeting"}))
+            .unwrap()["total"],
+        2
+    );
+    assert_eq!(e.dispatch("debug.list", json!({})).unwrap()["total"], 1);
+    assert_eq!(
+        e.dispatch("versions.list", json!({"id":first["id"]}))
+            .unwrap()["total"],
+        1
+    );
+    assert_eq!(
+        e.dispatch(
+            "prompts.delete_many",
+            json!({"items":[valid,{"id":second["id"],"revision":1}]})
+        )
+        .unwrap(),
+        json!({"deleted":2})
+    );
+    let db = e.db.lock().unwrap();
+    for table in [
+        "prompts",
+        "prompts_fts",
+        "debug_runs",
+        "versions",
+        "optimization_undo",
+    ] {
+        assert_eq!(
+            db.query_row(&format!("SELECT count(*) FROM {table}"), [], |row| row
+                .get::<_, i64>(0))
+                .unwrap(),
+            0,
+            "{table}"
+        );
+    }
+}
+
+#[test]
+fn manual_order_survives_gaps_edits_and_reopen() {
+    let path = std::env::temp_dir().join(format!("pw-order-{}.sqlite", uid()));
+    let e = Engine::open(&path).unwrap();
+    let create = |title, category| {
+        e.dispatch(
+            "prompts.create",
+            json!({"title":title,"body":"sample","category":category}),
+        )
+        .unwrap()
+    };
+    let first = create("First", "Group");
+    let second = create("Second", "Other");
+    let third = create("Third", "Group");
+    let fourth = create("Fourth", "");
+    let fifth = create("Fifth", "Group");
+    e.dispatch("prompts.delete", json!({"id":fourth["id"],"revision":1}))
+        .unwrap();
+    for (source, target, position, moved) in [
+        (&fifth, &third, "before", false),
+        (&fifth, &second, "after", true),
+        (&first, &third, "before", true),
+        (&third, &third, "after", false),
+    ] {
+        assert_eq!(
+            e.dispatch(
+                "prompts.reorder",
+                json!({"id":source["id"],"target_id":target["id"],"position":position})
+            )
+            .unwrap(),
+            json!({"moved":moved})
+        );
+    }
+    assert_eq!(
+        e.dispatch("prompts.get", json!({"id":fifth["id"]}))
+            .unwrap(),
+        fifth
+    );
+    e.dispatch(
+        "prompts.update",
+        json!({"id":third["id"],"revision":1,"title":"Edited"}),
+    )
+    .unwrap();
+    for name in ["Tail", "Last"] {
+        e.dispatch("categories.create", json!({"name":name}))
+            .unwrap();
+    }
+    e.dispatch(
+        "categories.reorder",
+        json!({"name":"Last","target":"Other","position":"before"}),
+    )
+    .unwrap();
+    e.dispatch("categories.delete", json!({"name":"Other"}))
+        .unwrap();
+    e.dispatch(
+        "categories.rename",
+        json!({"name":"Last","new_name":"Renamed"}),
+    )
+    .unwrap();
+    assert_eq!(
+        e.dispatch("categories.list", json!({})).unwrap()["items"],
+        json!(["Group", "Renamed", "Tail"])
+    );
+    e.dispatch(
+        "categories.rename",
+        json!({"name":"Group","new_name":"Tail"}),
+    )
+    .unwrap();
+    drop(e);
+
+    let reopened = Engine::open(&path).unwrap();
+    assert_eq!(
+        reopened.dispatch("categories.list", json!({})).unwrap()["items"],
+        json!(["Renamed", "Tail"])
+    );
+    let all = reopened
+        .dispatch("prompts.list", json!({"sort":"manual"}))
+        .unwrap();
+    let titles: Vec<_> = all["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|item| item["title"].as_str().unwrap())
+        .collect();
+    assert_eq!(titles, ["First", "Edited", "Second", "Fifth"]);
+    let page = reopened
+        .dispatch(
+            "prompts.list",
+            json!({"sort":"manual","category":"Tail","query":"sample","limit":1,"offset":1}),
+        )
+        .unwrap();
+    assert_eq!(page["total"], 3);
+    assert_eq!(page["items"][0]["id"], third["id"]);
+    drop(reopened);
+    std::fs::remove_file(path).unwrap();
+}
+
+#[test]
+fn schema_four_migration_ranks_existing_prompts_and_categories() {
+    let e = engine();
+    let first = e
+        .dispatch(
+            "prompts.create",
+            json!({"title":"One","body":"needle","category":"z"}),
+        )
+        .unwrap();
+    let mut second = e
+        .dispatch(
+            "prompts.create",
+            json!({"title":"Two","body":"needle","category":"a"}),
+        )
+        .unwrap();
+    e.dispatch("categories.create", json!({"name":"A"}))
+        .unwrap();
+    {
+        let mut db = e.db.lock().unwrap();
+        db.execute_batch(schema::REMOVE_ORDER_COLUMNS).unwrap();
+        second["updated_at"] = first["updated_at"].clone();
+        db.execute(
+            "UPDATE prompts SET updated_at=?1,data=?2 WHERE id=?3",
+            params![
+                second["updated_at"].as_str(),
+                second.to_string(),
+                second["id"].as_str()
+            ],
+        )
+        .unwrap();
+        db.execute_batch("PRAGMA user_version=4;").unwrap();
+        schema::initialize(&mut db).unwrap();
+    }
+    let mut expected = [first, second];
+    expected.sort_by(|left, right| left["id"].as_str().cmp(&right["id"].as_str()));
+    assert_eq!(
+        e.dispatch("prompts.list", json!({"sort":"manual","query":"needle"}))
+            .unwrap()["items"],
+        json!(expected)
+    );
+    assert_eq!(
+        e.dispatch("categories.list", json!({})).unwrap()["items"],
+        json!(["A", "a", "z"])
+    );
+}
+
 #[test]
 fn backup_merge_and_atomic_validation() {
     let e = engine();
-    create(&e);
-    let backup = e.dispatch("backup.export", json!({})).unwrap();
+    let original = create(&e);
+    let mut backup = e.dispatch("backup.export", json!({})).unwrap();
+    backup["categories"] = json!(["Imported empty category"]);
+    let result = e.dispatch("backup.import", json!({"data":backup})).unwrap();
+    assert_eq!(result["imported"], 1);
+    let list = e
+        .dispatch("prompts.list", json!({"sort":"manual"}))
+        .unwrap();
+    assert_eq!(list["total"], 2);
     assert_eq!(
-        e.dispatch("backup.import", json!({"data":backup})).unwrap()["imported"],
-        1
+        list["items"][0]["id"],
+        result["remapped_ids"][original["id"].as_str().unwrap()]
     );
-    assert_eq!(e.dispatch("prompts.list", json!({})).unwrap()["total"], 2);
+    assert_eq!(
+        e.dispatch("categories.list", json!({})).unwrap()["items"],
+        backup["categories"]
+    );
     let bad = json!({"format":"prompt-workbench","version":1,"prompts":[{"id":"bad"}]});
     assert!(e.dispatch("backup.import", json!({"data":bad})).is_err());
     assert_eq!(e.dispatch("prompts.list", json!({})).unwrap()["total"], 2);
@@ -382,6 +614,7 @@ fn version_one_database_migrates_without_losing_prompt() {
     let p = create(&e);
     drop(e);
     let db = Connection::open(&path).unwrap();
+    db.execute_batch(schema::REMOVE_ORDER_COLUMNS).unwrap();
     db.execute_batch("DROP INDEX prompts_updated; DROP INDEX prompts_recent; DROP INDEX prompts_category; ALTER TABLE prompts DROP COLUMN last_used_at; DROP TABLE prompts_fts; DROP TABLE app_settings; DROP TABLE settings_migrations; CREATE VIRTUAL TABLE prompts_fts USING fts5(id UNINDEXED,title,body,category,scene); PRAGMA user_version=1;").unwrap();
     drop(db);
     let e = Engine::open(&path).unwrap();
@@ -666,6 +899,7 @@ fn schema_two_timestamps_are_normalized_on_upgrade() {
     let p = create(&e);
     drop(e);
     let db = Connection::open(&path).unwrap();
+    db.execute_batch(schema::REMOVE_ORDER_COLUMNS).unwrap();
     db.execute("UPDATE prompts SET updated_at='2026-01-01T01:00:00+02:00',data=json_set(data,'$.updated_at','2026-01-01T01:00:00+02:00')",[]).unwrap();
     db.execute_batch(
         "DROP TABLE app_settings; DROP TABLE settings_migrations; PRAGMA user_version=2;",

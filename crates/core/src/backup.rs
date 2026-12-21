@@ -128,7 +128,7 @@ pub(crate) fn import(db: &mut Connection, p: &Value) -> Result<Value> {
         imported += 1;
     }
     for category in categories {
-        tx.execute("INSERT OR IGNORE INTO categories VALUES(?1)", [category])?;
+        insert_category(&tx, &category)?;
     }
     for version in versions {
         let source = required(&version, "prompt_id")?;

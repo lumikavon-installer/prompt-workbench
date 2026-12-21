@@ -86,7 +86,21 @@ fn key_at(settings: &Settings, home: &std::path::Path) -> Result<String> {
     let mut reply: serde_json::Value =
         serde_json::from_str(&response).map_err(|_| unavailable())?;
     if reply["ok"] != true {
-        return Err(unavailable());
+        return Err(match reply["error"]["code"].as_str() {
+            Some("KEY_MISSING") => err(
+                "KEY_MISSING",
+                "The AI Config Manager encryption key is missing from the system credential vault. Restore it or save a new API key in AI Config Manager.",
+            ),
+            Some("DECRYPT_FAILED") => err(
+                "DECRYPT_FAILED",
+                "AI Config Manager could not decrypt the API key. Restore the original encryption key or save a new API key in AI Config Manager.",
+            ),
+            Some("VAULT_UNAVAILABLE") => err(
+                "VAULT_UNAVAILABLE",
+                "AI Config Manager could not access the system credential vault. Check the vault and try again.",
+            ),
+            _ => unavailable(),
+        });
     }
     let data = &mut reply["data"];
     let key = match data["api_key"].take() {
@@ -106,27 +120,38 @@ fn key_at(settings: &Settings, home: &std::path::Path) -> Result<String> {
     Ok(key.to_string())
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(unix)]
     use std::os::unix::net::UnixListener;
+    #[cfg(windows)]
+    use uds_windows::UnixListener;
 
     #[test]
-    fn manager_key_requires_matching_config() {
+    fn manager_key_checks_settings_and_preserves_vault_errors() {
         let home = tempfile::tempdir().unwrap();
         let dir = home.path().join(".config/ai-config-manager");
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("agent.token"), "a".repeat(64)).unwrap();
         let listener = UnixListener::bind(dir.join("agent.sock")).unwrap();
         let server = std::thread::spawn(move || {
-            for _ in 0..2 {
+            let success = serde_json::json!({
+                "ok": true,
+                "data": {"base_url":"https://example.com/v1","model":"m","api_key":"test-key","encrypted":true}
+            });
+            let replies = [success.clone(), success].into_iter().chain(
+                ["KEY_MISSING", "DECRYPT_FAILED", "VAULT_UNAVAILABLE"]
+                    .map(|code| serde_json::json!({"ok":false,"error":{"code":code,"message":"Server detail"}})),
+            );
+            for reply in replies {
                 let (mut stream, _) = listener.accept().unwrap();
                 let mut request = String::new();
                 BufReader::new(&stream).read_line(&mut request).unwrap();
                 let request: serde_json::Value = serde_json::from_str(&request).unwrap();
                 assert_eq!(request["token"], "a".repeat(64));
                 assert_eq!(request["op"]["op"], "read_decrypted");
-                writeln!(stream, "{}", serde_json::json!({"ok":true,"data":{"base_url":"https://example.com/v1","model":"m","api_key":"test-key","encrypted":true}})).unwrap();
+                writeln!(stream, "{reply}").unwrap();
             }
         });
         let mut settings = Settings {
@@ -140,6 +165,11 @@ mod tests {
             key_at(&settings, home.path()).unwrap_err().code,
             "ENCRYPTED_KEY_UNAVAILABLE"
         );
+        for code in ["KEY_MISSING", "DECRYPT_FAILED", "VAULT_UNAVAILABLE"] {
+            let error = key_at(&settings, home.path()).unwrap_err();
+            assert_eq!(error.code, code);
+            assert!(!error.message.contains("Server detail"));
+        }
         server.join().unwrap();
     }
 }

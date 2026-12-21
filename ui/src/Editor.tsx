@@ -16,6 +16,7 @@ interface Props {
   onDirty: (d: boolean) => void;
   onBodyChange?: () => void;
   onSaved: (p: Prompt) => void;
+  onCopyBody: (draft: Pick<Prompt, "title" | "body">) => void;
   onError: (e: string) => void;
   onAction: (
     method: string,
@@ -30,6 +31,7 @@ export function Editor({
   onDirty,
   onBodyChange,
   onSaved,
+  onCopyBody,
   onError,
   onAction,
   onDelete,
@@ -216,14 +218,19 @@ export function Editor({
               />
               </Field>
             </div>
-            <div className="body-label">
-              <span>
-                {t("提示词正文")} <CopyButton text={draft.body} />
-              </span>
-              <div className="body-tools">
+            <div className="body-toolbar">
+              <div className="body-toolbar-label">
+                <span>{t("提示词正文")}</span>
                 <span className="character-count">{draft.body.length.toLocaleString(locale)} {t("字符")}</span>
+              </div>
+              <div className="body-tools">
                 <PromptOptimizer body={draft.body} disabled={busy} onError={setError}
                   onApply={(body) => { onBodyChange?.(); update("body", body); }} />
+                <button type="button" className="primary copy-body-button" disabled={!draft.body}
+                  onClick={() => onCopyBody(draft)}>
+                  <Copy size={16} aria-hidden="true" />
+                  {t("复制正文")}
+                </button>
               </div>
             </div>
             <PromptBodyEditor
@@ -256,26 +263,5 @@ export function Editor({
         </button>
       </footer>
     </div>
-  );
-}
-
-export function CopyButton({ text }: { text: string }) {
-  const { t } = useI18n();
-  const [status, setStatus] = useState<"复制" | "已复制" | "复制失败，请手动选择文本">("复制");
-  return (
-    <button
-      className="text-button"
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(text);
-          setStatus("已复制");
-        } catch {
-          setStatus("复制失败，请手动选择文本");
-        }
-        setTimeout(() => setStatus("复制"), 2500);
-      }}
-    >
-      {t(status)}
-    </button>
   );
 }

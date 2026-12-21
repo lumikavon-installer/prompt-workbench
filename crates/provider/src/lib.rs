@@ -1,9 +1,11 @@
 //! Explicit-consent provider boundary. AI credentials live only in the user's ai.yml.
 mod config;
+mod create_prompt;
 mod draft;
 mod manager;
 mod user_prompt_optimizer;
 use base64::Engine;
+pub use create_prompt::CreatePromptRequest;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{

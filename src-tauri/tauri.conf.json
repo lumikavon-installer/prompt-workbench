@@ -14,6 +14,7 @@
       {
         "label": "main",
         "decorations": false,
+        "dragDropEnabled": false,
         "visible": false,
         "title": "提示词",
         "width": 1200,

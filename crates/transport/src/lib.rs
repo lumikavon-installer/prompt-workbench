@@ -216,6 +216,7 @@ pub struct App {
     engine: Mutex<Arc<prompt_core::Engine>>,
     provider: prompt_provider::Provider,
 }
+
 impl App {
     pub fn portable_settings(&self) -> Result<Value, String> {
         self.engine
@@ -258,6 +259,9 @@ impl App {
         if method == "provider.debug" || method == "provider.optimize" {
             return self.provider_operation(method, params);
         }
+        if method == "provider.create_prompt" {
+            return self.create_prompt(params);
+        }
         if method.starts_with("provider.") {
             return self
                 .provider
@@ -269,6 +273,26 @@ impl App {
             .map_err(|_| Error::new("INTERNAL", "Database worker unavailable"))?
             .dispatch(method, params)
             .map_err(|e| Error::new(&e.code, e.message))
+    }
+    fn create_prompt(&self, params: Value) -> Result<Value, Error> {
+        let input = prompt_provider::CreatePromptRequest::try_from(params)
+            .map_err(|e| Error::new(&e.code, e.message))?;
+        let categories = self.dispatch("categories.list", json!({}))?;
+        let names = categories["items"]
+            .as_array()
+            .ok_or_else(|| Error::new("INTERNAL", "Category list unavailable"))?;
+        let generated = self
+            .provider
+            .generate_prompt(input, names.iter().filter_map(Value::as_str))
+            .map_err(|e| Error::new(&e.code, e.message))?;
+        self.dispatch("prompts.create", generated)
+            .map_err(|e| match e.code.as_str() {
+                "validation" | "invalid_template" => Error::new(
+                    "INVALID_PROVIDER_OUTPUT",
+                    "Provider returned an invalid prompt",
+                ),
+                _ => Error::new(&e.code, "Could not save the generated prompt"),
+            })
     }
     fn provider_operation(&self, method: &str, params: Value) -> Result<Value, Error> {
         let id = params.get("id").and_then(Value::as_str).ok_or_else(|| {

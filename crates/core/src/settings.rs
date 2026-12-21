@@ -350,6 +350,8 @@ mod tests {
     fn migrates_v3_schema_without_changing_prompts() {
         let mut db = Connection::open_in_memory().unwrap();
         crate::schema::initialize(&mut db).unwrap();
+        db.execute_batch(crate::schema::REMOVE_ORDER_COLUMNS)
+            .unwrap();
         db.execute_batch(
             "DROP TABLE app_settings; DROP TABLE settings_migrations; PRAGMA user_version=3;",
         )
@@ -359,7 +361,7 @@ mod tests {
         assert_eq!(
             db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
                 .unwrap(),
-            4
+            5
         );
         crate::schema::initialize(&mut db).unwrap();
     }

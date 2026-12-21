@@ -106,6 +106,9 @@ impl Engine {
             "settings.get" => Ok(serde_json::to_value(settings::get(&db)?)?),
             "settings.set" => Ok(serde_json::to_value(settings::set(&mut db, &p)?)?),
             "prompts.list" => list(&db, &p),
+            "prompts.reorder" | "categories.reorder" => {
+                Ok(json!({"moved":reorder(&mut db, method, &p)?}))
+            }
             "prompts.get" => Ok(serde_json::to_value(get(&db, required(&p, "id")?)?)?),
             "prompts.create" => {
                 let mut item = new_prompt(&p)?;
@@ -146,16 +149,11 @@ impl Engine {
                 let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
                 let item = get(&tx, required(&p, "id")?)?;
                 check_revision(&item, &p, true)?;
-                tx.execute("DELETE FROM prompts_fts WHERE id=?1", [&item.id])?;
-                tx.execute("DELETE FROM debug_runs WHERE prompt_id=?1", [&item.id])?;
-                tx.execute(
-                    "DELETE FROM optimization_undo WHERE prompt_id=?1",
-                    [&item.id],
-                )?;
-                tx.execute("DELETE FROM prompts WHERE id=?1", [&item.id])?;
+                delete_prompts(&tx, &[&item.id])?;
                 tx.commit()?;
                 Ok(json!({"deleted":true}))
             }
+            "prompts.delete_many" => Ok(json!({"deleted":bulk_delete(&mut db, &p)?})),
             "prompts.duplicate" => {
                 let mut item = get(&db, required(&p, "id")?)?;
                 item.id = uid();
@@ -232,8 +230,7 @@ impl Engine {
                 Ok(json!(item))
             }
             "categories.list" => {
-                let mut st =
-                    db.prepare("SELECT name FROM categories ORDER BY name COLLATE NOCASE")?;
+                let mut st = db.prepare("SELECT name FROM categories ORDER BY position")?;
                 let items = st
                     .query_map([], |r| r.get::<_, String>(0))?
                     .collect::<std::result::Result<Vec<_>, _>>()?;
@@ -244,7 +241,7 @@ impl Engine {
                 if name.len() > 200 {
                     return Err(err("validation", "Category too long"));
                 }
-                db.execute("INSERT OR IGNORE INTO categories(name) VALUES(?1)", [name])?;
+                insert_category(&db, name)?;
                 Ok(json!({"name":name}))
             }
             "categories.rename" | "categories.delete" => {
@@ -260,9 +257,10 @@ impl Engine {
                 let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
                 if !new_name.is_empty() {
                     tx.execute(
-                        "INSERT OR IGNORE INTO categories(name) VALUES(?1)",
-                        [new_name],
+                        "UPDATE OR IGNORE categories SET name=?1 WHERE name=?2",
+                        params![new_name, name],
                     )?;
+                    insert_category(&tx, new_name)?;
                 }
                 let raw = {
                     let mut st = tx.prepare("SELECT data FROM prompts WHERE category=?1")?;

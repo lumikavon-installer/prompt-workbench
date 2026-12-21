@@ -1,7 +1,13 @@
 use crate::{err, Result};
 use rusqlite::Connection;
 
-const CURRENT_VERSION: i64 = 4;
+const CURRENT_VERSION: i64 = 5;
+
+#[cfg(test)]
+pub(crate) const REMOVE_ORDER_COLUMNS: &str = "DROP INDEX prompts_position;
+DROP INDEX categories_position;
+ALTER TABLE prompts DROP COLUMN position;
+ALTER TABLE categories DROP COLUMN position;";
 
 /// Check integrity and compatibility before any migration or persistent PRAGMA.
 pub(crate) fn initialize(db: &mut Connection) -> Result<()> {
@@ -67,6 +73,19 @@ PRAGMA user_version=2;")?;
             "CREATE TABLE app_settings (id INTEGER PRIMARY KEY CHECK(id=1), data TEXT NOT NULL);
 CREATE TABLE settings_migrations (name TEXT PRIMARY KEY);
 PRAGMA user_version=4;",
+        )?;
+    }
+    if version < 5 {
+        tx.execute_batch(
+            "ALTER TABLE prompts ADD COLUMN position INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE categories ADD COLUMN position INTEGER NOT NULL DEFAULT 0;
+WITH ranked AS (SELECT id, row_number() OVER (ORDER BY updated_at DESC,id) AS position FROM prompts)
+UPDATE prompts SET position=ranked.position FROM ranked WHERE prompts.id=ranked.id;
+WITH ranked AS (SELECT name, row_number() OVER (ORDER BY name COLLATE NOCASE,name) AS position FROM categories)
+UPDATE categories SET position=ranked.position FROM ranked WHERE categories.name=ranked.name;
+CREATE INDEX prompts_position ON prompts(position);
+CREATE INDEX categories_position ON categories(position);
+PRAGMA user_version=5;",
         )?;
     }
     tx.commit()?;

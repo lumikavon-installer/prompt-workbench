@@ -26,19 +26,139 @@ pub(crate) fn get(db: &Connection, id: &str) -> Result<Prompt> {
 }
 pub(crate) fn save(tx: &Transaction, item: &Prompt) -> Result<()> {
     validate(item)?;
-    tx.execute("INSERT INTO prompts(id,title,body,category,scene,favorite,archived,updated_at,data,last_used_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10) ON CONFLICT(id) DO UPDATE SET title=excluded.title,body=excluded.body,category=excluded.category,scene=excluded.scene,favorite=excluded.favorite,archived=excluded.archived,updated_at=excluded.updated_at,data=excluded.data,last_used_at=excluded.last_used_at",params![item.id,item.title,item.body,item.category,item.scene,item.favorite,item.archived,item.updated_at,serde_json::to_string(item)?,item.last_used_at])?;
+    tx.execute("INSERT INTO prompts(id,title,body,category,scene,favorite,archived,updated_at,data,last_used_at,position) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,(SELECT coalesce(min(position),1)-1 FROM prompts)) ON CONFLICT(id) DO UPDATE SET title=excluded.title,body=excluded.body,category=excluded.category,scene=excluded.scene,favorite=excluded.favorite,archived=excluded.archived,updated_at=excluded.updated_at,data=excluded.data,last_used_at=excluded.last_used_at",params![item.id,item.title,item.body,item.category,item.scene,item.favorite,item.archived,item.updated_at,serde_json::to_string(item)?,item.last_used_at])?;
     tx.execute("DELETE FROM prompts_fts WHERE id=?1", [&item.id])?;
     tx.execute(
         "INSERT INTO prompts_fts(id,title,body,category,scene,description,tags) VALUES(?1,?2,?3,?4,?5,?6,?7)",
         params![item.id, item.title, item.body, item.category, item.scene,item.description,item.tags.join(" ")],
     )?;
     if !item.category.is_empty() {
+        insert_category(tx, &item.category)?;
+    }
+    Ok(())
+}
+pub(crate) fn insert_category(db: &Connection, name: &str) -> Result<()> {
+    db.execute(
+        "INSERT INTO categories(name,position) VALUES(?1,(SELECT coalesce(max(position),0)+1 FROM categories)) ON CONFLICT(name) DO NOTHING",
+        [name],
+    )?;
+    Ok(())
+}
+
+pub(crate) fn delete_prompts(tx: &Transaction, ids: &[&str]) -> Result<()> {
+    // Bind IDs as text so imported IDs with embedded NUL bytes compare exactly.
+    let placeholders = vec!["?"; ids.len()].join(",");
+    for (table, key) in [
+        ("prompts_fts", "id"),
+        ("debug_runs", "prompt_id"),
+        ("optimization_undo", "prompt_id"),
+        ("prompts", "id"),
+    ] {
         tx.execute(
-            "INSERT OR IGNORE INTO categories(name) VALUES(?1)",
-            [&item.category],
+            &format!("DELETE FROM {table} WHERE {key} IN ({placeholders})"),
+            rusqlite::params_from_iter(ids),
         )?;
     }
     Ok(())
+}
+
+pub(crate) fn bulk_delete(db: &mut Connection, p: &Value) -> Result<usize> {
+    const MAX_ITEMS: usize = 4_000;
+    let items = p["items"]
+        .as_array()
+        .filter(|items| (1..=MAX_ITEMS).contains(&items.len()))
+        .ok_or_else(|| {
+            err(
+                "validation",
+                format!("items must contain 1 to {MAX_ITEMS} prompts"),
+            )
+        })?;
+    let mut ids = BTreeSet::new();
+    let mut revisions = Vec::with_capacity(items.len());
+    for item in items {
+        let id = required(item, "id")?;
+        if id.len() > 200 || !ids.insert(id) {
+            return Err(err(
+                "validation",
+                "Prompt IDs must be unique and at most 200 bytes",
+            ));
+        }
+        let revision = item["revision"]
+            .as_i64()
+            .filter(|revision| *revision > 0)
+            .ok_or_else(|| err("validation", "revision must be a positive integer"))?;
+        revisions.push((id, revision));
+    }
+    let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    {
+        let mut statement =
+            tx.prepare("SELECT json_extract(data,'$.revision') FROM prompts WHERE id=?1")?;
+        for (id, expected) in &revisions {
+            let revision = statement
+                .query_row([id], |row| row.get::<_, i64>(0))
+                .optional()?
+                .ok_or_else(|| err("not_found", "Prompt not found"))?;
+            if revision != *expected {
+                return Err(err(
+                    "conflict",
+                    format!("Prompt revision is {revision}; refresh before deleting"),
+                ));
+            }
+        }
+    }
+    let ids: Vec<_> = revisions.into_iter().map(|(id, _)| id).collect();
+    delete_prompts(&tx, &ids)?;
+    tx.commit()?;
+    Ok(ids.len())
+}
+
+pub(crate) fn reorder(db: &mut Connection, method: &str, p: &Value) -> Result<bool> {
+    let (table, key, target_key, missing) = if method == "categories.reorder" {
+        ("categories", "name", "target", "Category not found")
+    } else {
+        ("prompts", "id", "target_id", "Prompt not found")
+    };
+    let source = required(p, key)?;
+    let target = required(p, target_key)?;
+    let after = match required(p, "position")? {
+        "before" => 0,
+        "after" => 1,
+        _ => return Err(err("validation", "position must be before or after")),
+    };
+    let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    let (source_position, target_position): (i64, i64) = {
+        let mut statement = tx.prepare(&format!("SELECT position FROM {table} WHERE {key}=?1"))?;
+        let mut position = |value: &str| {
+            statement
+                .query_row([value], |row| row.get(0))
+                .optional()?
+                .ok_or_else(|| err("not_found", missing))
+        };
+        (position(source)?, position(target)?)
+    };
+    if source_position == target_position {
+        return Ok(false);
+    }
+    // Make room beside the target by shifting only ranks crossed by the source.
+    let (lower, upper, step, destination) = if source_position < target_position {
+        let destination = target_position - 1 + after;
+        (source_position + 1, destination, -1, destination)
+    } else {
+        let destination = target_position + after;
+        (destination, source_position - 1, 1, destination)
+    };
+    let shifted = tx.execute(
+        &format!("UPDATE {table} SET position=position+?3 WHERE position BETWEEN ?1 AND ?2"),
+        params![lower, upper, step],
+    )?;
+    if shifted > 0 {
+        tx.execute(
+            &format!("UPDATE {table} SET position=?1 WHERE {key}=?2"),
+            params![destination, source],
+        )?;
+    }
+    tx.commit()?;
+    Ok(shifted > 0)
 }
 pub(crate) fn snapshot(tx: &Transaction, item: &Prompt) -> Result<()> {
     tx.execute(
@@ -292,7 +412,13 @@ pub(crate) fn list_with_byte_limit(db: &Connection, p: &Value, max_bytes: usize)
         "updated" => "p.updated_at DESC,p.id",
         "recent" => "p.last_used_at DESC,p.updated_at DESC,p.id",
         "title" => "p.title COLLATE NOCASE,p.id",
-        _ => return Err(err("validation", "sort must be updated, recent or title")),
+        "manual" => "p.position",
+        _ => {
+            return Err(err(
+                "validation",
+                "sort must be updated, recent, title or manual",
+            ))
+        }
     };
     args.push(limit.into());
     args.push(offset.into());

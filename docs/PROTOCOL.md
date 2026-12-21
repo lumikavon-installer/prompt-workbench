@@ -22,8 +22,11 @@ Unknown envelope fields, invalid IDs/methods, nonobject params, malformed UTF-8/
 - prompts.get: id. prompts.create: title,body plus description/category/scene/tags/favorite.
 - prompts.update: id,revision and changed fields. Stale revisions fail atomically.
 - prompts.archive/restore/delete: id and revision. prompts.duplicate: id.
+- `prompts.delete_many` accepts `items`, an array of 1 to 4,000 `{id,revision}` objects with unique IDs. It deletes the entire batch in one transaction and returns `{deleted:number}`. Invalid, missing, or stale entries leave the batch intact.
+- `prompts.reorder` accepts `{id,target_id,position}`. Use `before` or `after` for `position`. It returns `{moved:boolean}` and changes the global order used by `prompts.list` with `sort:"manual"`. Filters and pagination apply to that order.
 - prompts.touch: id; records recent use without modifying document revision.
 - categories.list/create/rename/delete: name/new_name; deleting a category retains prompts as unclassified.
+- `categories.reorder` accepts `{name,target,position}` and returns `{moved:boolean}`. Use `before` or `after` for `position`. `categories.list` returns `{items:string[]}` in persisted order.
 - versions.list: id,limit,offset; versions.get: id,version_id for full snapshot. versions.restore: id,version_id,revision; creates a new current revision.
 - render: id or body, variables object; returns text,variables,missing.
 - debug.run: id,variables; persists a local template preview, never claims a model ran.
@@ -33,6 +36,7 @@ Unknown envelope fields, invalid IDs/methods, nonobject params, malformed UTF-8/
 - provider.get/set: configuration and optional write-only apiKey; provider.check requires consent:true.
 - provider.test: read-only unsaved form test. Required baseUrl,model,consent:true; optional apiKey,clearApiKey,timeoutMs,maxRetries. Sends a short text completion; returns ok,model,elapsedMs only. No settings/history persistence. Blank keys can reuse a saved key only for an exactly normalized matching URL; a changed URL without an explicit new key fails NEW_KEY_REQUIRED. clearApiKey does not delete the saved key during testing. UI confirmation displays the same frozen target snapshot used by this request.
 - provider.debug/optimize: id,revision,prompt (matching saved body),kind text/image,variables,consent:true; optional validated parameters or protected constraints. Runs are persisted and optimization candidates must be applied separately.
+- `provider.create_prompt` takes `requirements` (nonblank UTF-8, up to 16 KiB) and `consent: true`. It sends the requirements and a bounded list of category names to the configured text provider and returns the persisted prompt. A new category is saved in the same transaction.
 - backup.export/import: versioned JSON snapshot; import takes data and mode:merge. No secret keys included. Large exports that exceed response limit fail clearly; desktop can export larger backups.
 - prompts.list also accepts `search_fields:"title_description"` for literal, case-insensitive ASCII / Chinese substring matching on name and description (whitespace-separated terms must all match). `include_archived:true` searches both active and archived prompts. Existing full-text `query` behavior is preserved when `search_fields` is omitted. Filtering, pagination and response byte limits still apply.
 - system.info: protocol, storage and socket paths. `socket.status/start/stop` are desktop lifecycle commands, not remote control RPC.

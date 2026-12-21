@@ -5,19 +5,21 @@ export function Modal({
   title,
   children,
   onClose,
+  closeDisabled = false,
   wide = false,
   returnFocus,
 }: {
   title: string;
   children: ReactNode;
   onClose: () => void;
+  closeDisabled?: boolean;
   wide?: boolean;
   returnFocus?: HTMLElement | null;
 }) {
   const { t } = useI18n();
   const ref = useRef<HTMLDivElement>(null);
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
+  const closeRef = useRef<(() => void) | null>(onClose);
+  closeRef.current = closeDisabled ? null : onClose;
   useEffect(() => {
     const prior = returnFocus ?? document.activeElement as HTMLElement | null;
     const node = ref.current;
@@ -27,7 +29,7 @@ export function Modal({
       // model-test confirmation must not also trigger the settings dialog.
       const target = e.target instanceof Element ? e.target : document.activeElement;
       if (!node || target?.closest('[role="dialog"]') !== node) return;
-      if (e.key === "Escape") closeRef.current();
+      if (e.key === "Escape") closeRef.current?.();
       if (e.key === "Tab" && node) {
         const list = Array.from(
           node.querySelectorAll<HTMLElement>(
@@ -72,7 +74,7 @@ export function Modal({
       >
         <header>
           <h2>{title}</h2>
-          <button className="icon" onClick={onClose} aria-label={t("关闭")}>
+          <button className="icon" onClick={onClose} aria-label={t("关闭")} disabled={closeDisabled}>
             <X size={18} />
           </button>
         </header>

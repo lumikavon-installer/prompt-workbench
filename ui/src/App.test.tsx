@@ -1,4 +1,4 @@
-import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
 import type { Prompt } from "./types";
@@ -65,7 +65,94 @@ describe("desktop shell", () => {
     render(<App />);
     expect(screen.getByText("请打开桌面工作台")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /新建提示词/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "智能创建" })).toBeDisabled();
     expect(invoke).not.toHaveBeenCalled();
+  });
+  it("submits smart creation once, locks the dialog and reveals the saved prompt", async () => {
+    const base = invoke.getMockImplementation()!;
+    const generated = { ...prompt, id: "generated", title: "采访提纲", category: "采访" };
+    let finish!: () => void;
+    let persisted = false;
+    invoke.mockImplementation((command, args) => {
+      if (args.method === "provider.create_prompt") return new Promise((resolve) => {
+        finish = () => { persisted = true; resolve(generated); };
+      });
+      if (persisted && args.method === "prompts.list" && !args.params.query)
+        return Promise.resolve({ items: [generated, prompt], total: 2 });
+      if (persisted && args.method === "categories.list")
+        return Promise.resolve({ items: ["产品", "采访"] });
+      return base(command, args);
+    });
+    render(<App />);
+    await screen.findByRole("button", { name: /产品评审助手/ });
+    const search = screen.getByRole("textbox", { name: "搜索提示词" });
+    fireEvent.change(search, { target: { value: "评审" } });
+    const trigger = screen.getByRole("button", { name: "智能创建" });
+    fireEvent.click(trigger);
+    const dialog = within(screen.getByRole("dialog", { name: "智能创建" }));
+    const requirements = dialog.getByLabelText("提示词要求");
+    const generate = dialog.getByRole("button", { name: "生成并保存" });
+    expect(generate).toBeDisabled();
+    expect(requirements).toHaveAccessibleDescription(/可用分类名称.*已配置的模型/);
+    fireEvent.change(requirements, { target: { value: "字".repeat(5462) } });
+    expect(generate).toBeDisabled();
+    expect(dialog.getByRole("alert")).toHaveTextContent("16 KiB");
+    fireEvent.change(requirements, { target: { value: "  写一份采访提纲\n" } });
+    act(() => {
+      fireEvent.click(generate);
+      fireEvent.click(generate);
+    });
+    expect(invoke.mock.calls.filter(([, args]) => args.method === "provider.create_prompt")).toEqual([
+      ["rpc", { method: "provider.create_prompt", params: { requirements: "写一份采访提纲", consent: true } }],
+    ]);
+    expect(dialog.getByRole("status")).toHaveTextContent("正在生成并保存");
+    expect(dialog.getByRole("button", { name: "关闭" })).toBeDisabled();
+    expect(dialog.getByRole("button", { name: "取消" })).toBeDisabled();
+    fireEvent.keyDown(requirements, { key: "Escape" });
+    expect(requirements).toBeInTheDocument();
+    await act(async () => finish());
+    expect(screen.queryByRole("dialog", { name: "智能创建" })).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+    expect(search).toHaveValue("");
+    expect(screen.getByLabelText("提示词标题")).toHaveValue(generated.title);
+    expect(screen.getByText(/已生成并保存提示词/)).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /采访提纲/ })).toHaveClass("selected");
+    expect(screen.getByRole("button", { name: "采访" })).toBeInTheDocument();
+    expect(invoke.mock.calls.some(([, args]) => ["prompts.create", "prompts.update", "categories.create"].includes(args.method))).toBe(false);
+  });
+  it("retains the requirements on error and preserves a dirty editor and filters on retry", async () => {
+    const base = invoke.getMockImplementation()!;
+    let failed = false;
+    invoke.mockImplementation(async (command, args) => {
+      if (args.method === "provider.create_prompt") {
+        if (failed) return { ...prompt, id: "generated", title: "采访提纲" };
+        failed = true;
+        throw "模型暂时不可用";
+      }
+      return base(command, args);
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /产品评审助手/ }));
+    fireEvent.change(screen.getByLabelText("提示词正文"), { target: { value: "保留草稿" } });
+    const search = screen.getByRole("textbox", { name: "搜索提示词" });
+    fireEvent.change(search, { target: { value: "评审" } });
+    const filteredLoads = () => invoke.mock.calls.filter(([, args]) => args.method === "prompts.list" && args.params.query === "评审");
+    await waitFor(() => expect(filteredLoads()).toHaveLength(1));
+    fireEvent.click(screen.getByRole("button", { name: "智能创建" }));
+    const dialog = within(screen.getByRole("dialog", { name: "智能创建" }));
+    const requirements = dialog.getByLabelText("提示词要求");
+    const generate = dialog.getByRole("button", { name: "生成并保存" });
+    fireEvent.change(requirements, { target: { value: "写一份采访提纲" } });
+    fireEvent.click(generate);
+    expect(await dialog.findByRole("alert")).toHaveTextContent("模型暂时不可用");
+    expect(requirements).toHaveValue("写一份采访提纲");
+    expect(generate).toBeEnabled();
+    fireEvent.click(generate);
+    expect(await screen.findByText(/已生成并保存提示词/)).toBeInTheDocument();
+    expect(screen.getByLabelText("提示词正文")).toHaveValue("保留草稿");
+    expect(screen.getByText("● 有未保存的修改")).toBeInTheDocument();
+    expect(search).toHaveValue("评审");
+    await waitFor(() => expect(filteredLoads()).toHaveLength(2));
   });
   it("loads prompts and persists changes using revision", async () => {
     render(<App />);
@@ -385,5 +472,193 @@ describe("desktop shell", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("记录正文格式无效")).toBeInTheDocument();
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
+  });
+});
+
+describe("library selection and ordering", () => {
+  const second = { ...prompt, id: "p2", title: "采访提纲", revision: 4 };
+  const third = { ...prompt, id: "p3", title: "会议摘要", revision: 7 };
+  const grip = (name: string) => screen.getByRole("button", { name: "调整顺序", description: `拖动或按上下方向键调整「${name}」的顺序` });
+  const calls = (method: string) => invoke.mock.calls.filter(([, args]) => args.method === method);
+
+  it("selects by page, preserves revisions across refreshes, and clears on filter changes", async () => {
+    const base = invoke.getMockImplementation()!;
+    let revision = 1;
+    invoke.mockImplementation(async (command, args) => {
+      if (args.method !== "prompts.list") return base(command, args);
+      if (args.params.offset === 50) return { items: [third], total: 51 };
+      return { items: [{ ...prompt, revision }, second], total: 51 };
+    });
+    render(<App />);
+    await screen.findByRole("button", { name: /产品评审助手/ });
+    fireEvent.click(screen.getByRole("button", { name: "多选" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "选择「产品评审助手」" }));
+    const page = screen.getByRole("checkbox", { name: "选择当前页" });
+    expect(page).toBePartiallyChecked();
+    expect(calls("prompts.touch")).toHaveLength(0);
+    fireEvent.click(page);
+    expect(page).toBeChecked();
+    fireEvent.click(page);
+    expect(screen.getByText("已选择 0 项")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("checkbox", { name: "选择「产品评审助手」" }));
+    fireEvent.click(screen.getByRole("button", { name: "下一页" }));
+    fireEvent.click(await screen.findByRole("checkbox", { name: "选择「会议摘要」" }));
+    expect(screen.getByText("已选择 2 项")).toBeInTheDocument();
+    revision = 2;
+    fireEvent.click(screen.getByRole("button", { name: "上一页" }));
+    expect(await screen.findByRole("checkbox", { name: "选择「产品评审助手」" })).toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "删除所选" }));
+    const dialog = within(screen.getByRole("dialog", { name: "永久删除所选提示词？" }));
+    expect(dialog.getByText(/永久删除 2 个提示词/)).toBeInTheDocument();
+    fireEvent.click(dialog.getByRole("button", { name: "确认删除" }));
+    expect(await dialog.findByRole("alert")).toBeInTheDocument();
+    expect(calls("prompts.delete_many")).toEqual([["rpc", {
+      method: "prompts.delete_many", params: { items: [{ id: "p1", revision: 1 }, { id: "p3", revision: 7 }] },
+    }]]);
+    expect(calls("prompts.delete")).toHaveLength(0);
+    await waitFor(() => expect(dialog.getByRole("button", { name: "取消" })).toBeEnabled());
+    fireEvent.click(dialog.getByRole("button", { name: "取消" }));
+    expect(screen.getByText("已选择 2 项")).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("textbox", { name: "搜索提示词" }), { target: { value: "评审" } });
+    expect(screen.getByText("已选择 0 项")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "删除所选" })).toBeDisabled();
+  });
+
+  it.each([false, true])("retains a dirty draft on failure and closes it only if deleted (included: %s)", async (included) => {
+    const base = invoke.getMockImplementation()!;
+    let prompts = [prompt, second];
+    invoke.mockImplementation(async (command, args) => {
+      if (args.method === "prompts.list") return { items: prompts, total: prompts.length };
+      if (args.method === "prompts.delete_many") {
+        if (calls(args.method).length === 1) throw "版本冲突";
+        prompts = prompts.filter((entry) => entry.id !== args.params.items[0].id);
+        return { deleted: 1 };
+      }
+      return base(command, args);
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /产品评审助手/ }));
+    const body = screen.getByLabelText("提示词正文");
+    fireEvent.change(body, { target: { value: "保留草稿" } });
+    fireEvent.click(screen.getByRole("button", { name: "多选" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: `选择「${included ? prompt.title : second.title}」` }));
+    fireEvent.click(screen.getByRole("button", { name: "删除所选" }));
+    const dialog = within(screen.getByRole("dialog", { name: "永久删除所选提示词？" }));
+    expect(Boolean(dialog.queryByText(/当前提示词未保存的修改/))).toBe(included);
+    const confirm = dialog.getByRole("button", { name: "确认删除" });
+    fireEvent.click(confirm);
+    fireEvent.click(confirm);
+    expect(await dialog.findByRole("alert")).toHaveTextContent("版本冲突");
+    expect(body).toHaveValue("保留草稿");
+    expect(screen.getByText("已选择 1 项")).toBeInTheDocument();
+    expect(calls("prompts.delete_many")).toHaveLength(1);
+    fireEvent.click(await dialog.findByRole("button", { name: "确认删除" }));
+    await screen.findByRole("button", { name: "多选" });
+    if (included) expect(body).not.toBeInTheDocument();
+    else expect(body).toHaveValue("保留草稿");
+  });
+
+  it("separates native prompt and category drops and refreshes order without touching the editor", async () => {
+    const base = invoke.getMockImplementation()!;
+    let prompts = [prompt, second];
+    let categories = ["产品", "写作"];
+    invoke.mockImplementation(async (command, args) => {
+      if (args.method === "prompts.list") return { items: prompts, total: prompts.length };
+      if (args.method === "categories.list") return { items: categories };
+      if (args.method === "prompts.reorder") {
+        prompts = args.params.position === "before" ? [second, prompt] : [prompt, second];
+        return { moved: true };
+      }
+      if (args.method === "categories.reorder") {
+        if (calls(args.method).length === 2) {
+          categories = ["写作", "新分类", "产品"];
+          throw "无法保存分类顺序";
+        }
+        categories = ["写作", "产品"];
+        return { moved: true };
+      }
+      return base(command, args);
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /产品评审助手/ }));
+    const body = screen.getByLabelText("提示词正文");
+    fireEvent.change(body, { target: { value: "继续编辑" } });
+    const target = screen.getByRole("button", { name: /产品评审助手/ }).parentElement!;
+    const payload = new Map<string, string>();
+    const dataTransfer = {
+      get types() { return [...payload.keys()]; },
+      setData: (type: string, value: string) => payload.set(type, value),
+      getData: (type: string) => payload.get(type),
+    };
+    const dragAt = (type: string) => Object.assign(new Event(type, { bubbles: true, cancelable: true }), {
+      dataTransfer, clientY: -1, clientX: 1,
+    });
+    fireEvent.dragStart(grip("写作"), { dataTransfer });
+    expect(fireEvent(target, dragAt("dragover"))).toBe(true);
+    fireEvent(target, dragAt("drop"));
+    fireEvent.dragEnd(grip("写作"), { dataTransfer });
+    expect(calls("prompts.reorder")).toHaveLength(0);
+    payload.clear();
+    fireEvent.dragStart(grip(second.title), { dataTransfer });
+    expect(fireEvent(target, dragAt("dragover"))).toBe(false);
+    expect(target).toHaveAttribute("data-drop", "before");
+    fireEvent(target, dragAt("drop"));
+    fireEvent(target, dragAt("drop"));
+    expect(calls("prompts.reorder")).toEqual([["rpc", {
+      method: "prompts.reorder", params: { id: "p2", target_id: "p1", position: "before" },
+    }]]);
+    await waitFor(() => expect(target.previousElementSibling).toHaveTextContent(second.title));
+    await waitFor(() => expect(grip("写作")).toHaveAttribute("aria-disabled", "false"));
+    grip("写作").focus();
+    fireEvent.keyDown(grip("写作"), { key: "ArrowUp" });
+    expect(calls("categories.reorder")).toEqual([["rpc", {
+      method: "categories.reorder", params: { name: "写作", target: "产品", position: "before" },
+    }]]);
+    await waitFor(() => expect(grip("产品").parentElement?.previousElementSibling).toHaveTextContent("写作"));
+    await waitFor(() => expect(grip("产品")).toHaveAttribute("aria-disabled", "false"));
+    expect(grip("写作")).toHaveFocus();
+    fireEvent.keyDown(grip("产品"), { key: "ArrowUp" });
+    expect(await screen.findByText(/无法保存分类顺序/)).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "新分类" })).toBeInTheDocument();
+    await waitFor(() => expect(grip(second.title)).toHaveAttribute("aria-disabled", "false"));
+    fireEvent.click(screen.getByRole("button", { name: "网格视图" }));
+    try {
+      payload.clear();
+      fireEvent.dragStart(grip(second.title), { dataTransfer });
+      fireEvent(target, dragAt("dragover"));
+      expect(target).toHaveAttribute("data-drop", "after");
+      fireEvent(target, dragAt("drop"));
+      expect(calls("prompts.reorder").at(-1)).toEqual(["rpc", {
+        method: "prompts.reorder", params: { id: "p2", target_id: "p1", position: "after" },
+      }]);
+      await waitFor(() => expect(target.nextElementSibling).toHaveTextContent(second.title));
+    } finally {
+      localStorage.removeItem("prompt.listLayout");
+    }
+    expect(body).toHaveValue("继续编辑");
+    expect(calls("prompts.touch")).toHaveLength(1);
+  });
+
+  it("uses saved manual or updated order for the library and keeps Recent separate", async () => {
+    const { unmount } = render(<App />);
+    try {
+      await screen.findByRole("button", { name: /产品评审助手/ });
+      expect(calls("prompts.list").at(-1)?.[1].params.sort).toBe("manual");
+      expect(grip(prompt.title)).toHaveAttribute("draggable", "true");
+      fireEvent.change(screen.getByRole("combobox", { name: "排序" }), { target: { value: "updated" } });
+      await screen.findByRole("button", { name: /产品评审助手/ });
+      expect(calls("prompts.list").at(-1)?.[1].params.sort).toBe("updated");
+      expect(screen.queryByRole("button", { name: "调整顺序", description: /产品评审助手/ })).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "最近使用" }));
+      await screen.findByRole("button", { name: /产品评审助手/ });
+      expect(calls("prompts.list").at(-1)?.[1].params.sort).toBe("recent");
+      expect(screen.queryByRole("combobox", { name: "排序" })).not.toBeInTheDocument();
+      unmount();
+      render(<App />);
+      await screen.findByRole("button", { name: /产品评审助手/ });
+      expect(screen.getByRole("combobox", { name: "排序" })).toHaveValue("updated");
+    } finally {
+      localStorage.removeItem("prompt.listSort");
+    }
   });
 });
