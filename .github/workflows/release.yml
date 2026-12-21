@@ -1,0 +1,104 @@
+name: Release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.event.created
+    strategy:
+      matrix:
+        include:
+          - runner: windows-2022
+            bundle: nsis
+            files: target/release/bundle/nsis/*-setup.exe
+          - runner: ubuntu-22.04
+            bundle: deb
+            files: target/release/bundle/deb/*.deb
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        working-directory: prompt-workbench
+        shell: bash
+    steps:
+      - name: Check out the tagged source
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          path: prompt-workbench
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Verify the tag matches the Tauri version
+        run: |
+          expected_tag=$(node -p '"v" + require("./src-tauri/tauri.conf.json").version')
+          if [[ "$GITHUB_REF_NAME" != "$expected_tag" ]]; then
+            echo "Expected tag $expected_tag, got $GITHUB_REF_NAME" >&2
+            exit 1
+          fi
+
+      # Cargo resolves ai-config-sync from a sibling checkout.
+      - name: Check out AI Config Manager
+        uses: actions/checkout@v7
+        with:
+          repository: lumikavon-installer/ai-config-manager
+          ref: 58d97f2cab370fd3f1b645031973925ef3eff1b0
+          path: 2-ai-config-manager
+          persist-credentials: false
+
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+
+      - name: Set up Rust stable
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+
+      - name: Build the desktop installer
+        run: |
+          npm ci
+          npm --prefix ui ci
+          npm run build
+
+      - name: Upload the installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: installer-${{ matrix.bundle }}
+          path: prompt-workbench/${{ matrix.files }}
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download the installers
+        uses: actions/download-artifact@v8
+        with:
+          pattern: installer-*
+          path: installers
+          merge-multiple: true
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag_commit=$(gh api "repos/$GITHUB_REPOSITORY/commits/refs%2Ftags%2F$GITHUB_REF_NAME" --jq '.sha')
+          if [[ "$tag_commit" != "$GITHUB_SHA" ]]; then
+            echo "Tag $GITHUB_REF_NAME no longer points to $GITHUB_SHA" >&2
+            exit 1
+          fi
+          gh release create "$GITHUB_REF_NAME" installers/*-setup.exe installers/*.deb \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
