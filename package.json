@@ -1,1 +1,1 @@
-{"name":"prompt-workbench-desktop","private":true,"version":"0.1.0","scripts":{"dev":"tauri dev","build":"tauri build","check":"bash scripts/check.sh"},"devDependencies":{"@tauri-apps/cli":"^2.8.4"}}
+{"name":"prompt-workbench-desktop","private":true,"version":"0.1.1","scripts":{"dev":"tauri dev","build":"tauri build","check":"bash scripts/check.sh"},"devDependencies":{"@tauri-apps/cli":"^2.8.4"}}

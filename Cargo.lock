@@ -3124,7 +3124,7 @@ dependencies = [
 
 [[package]]
 name = "prompt-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "ai-config-sync",
  "base64 0.22.1",
@@ -3140,7 +3140,7 @@ dependencies = [
 
 [[package]]
 name = "prompt-provider"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "base64 0.22.1",
  "directories",
@@ -3162,7 +3162,7 @@ dependencies = [
 
 [[package]]
 name = "prompt-transport"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "directories",
  "fs2",
@@ -3178,7 +3178,7 @@ dependencies = [
 
 [[package]]
 name = "prompt-workbench"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "ai-config-sync",
  "prompt-transport",
